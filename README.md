@@ -1,6 +1,6 @@
 # payments-core
 
-A small payments backend in the style of Stripe's core: **an idempotent payments API on top of a double-entry ledger, with signed webhooks**. It is built to stay correct when networks fail, requests race each other, and servers crash halfway through.
+My final project: a payments backend modelled on Stripe's core, built as **an idempotent payments API on top of a double-entry ledger, with signed webhooks**. The goal was a system that stays correct when networks fail, requests race each other, and servers crash halfway through.
 
 - **Double-entry ledger.** Every movement of money balances. The database itself rejects unbalanced transactions, negative balances, and edits to history.
 - **Idempotency keys with crash recovery.** Retrying a request is always safe. A crash between "the card was charged" and "we saved that" is recovered without charging twice.
@@ -15,17 +15,15 @@ Stack: TypeScript, Node.js 22, PostgreSQL 16, Fastify. No ORM: the SQL is the po
 ## Contents
 
 1. [Quick start](#1-quick-start)
-2. [Try it by hand](#2-try-it-by-hand)
+2. [Usage](#2-usage)
 3. [Commands and configuration](#3-commands-and-configuration)
 4. [Project structure](#4-project-structure)
 5. [Design](#5-design)
 6. [Testing: what is proven, and how](#6-testing-what-is-proven-and-how)
 7. [Performance](#7-performance)
 8. [Limitations and what production would add](#8-limitations-and-what-production-would-add)
-9. [Extend it yourself](#9-extend-it-yourself)
+9. [Future work](#9-future-work)
 10. [References](#10-references)
-
-To rebuild this project yourself step by step, see **[docs/REPLICATE.md](docs/REPLICATE.md)**.
 
 ---
 
@@ -81,9 +79,9 @@ The tests run several files in parallel and need a few hundred connections, so s
 
 ---
 
-## 2. Try it by hand
+## 2. Usage
 
-With `npm start` running, in another terminal. These use bash syntax: on Windows, use **Git Bash** (comes with Git), or replace `curl` with `curl.exe` in PowerShell and adjust the quoting.
+An example session against the running API (`npm start` in another terminal). These use bash syntax: on Windows, use **Git Bash** (comes with Git), or replace `curl` with `curl.exe` in PowerShell and adjust the quoting.
 
 ```bash
 # Create a merchant
@@ -160,7 +158,7 @@ Errors always look like this, and clients should branch on `type` and `code`, ne
 | 402 | `card_error` | Card declined | No, use another card with a new key |
 | 500 / 503 | `api_error` | Our side or the processor failed | **Yes**: it's always safe |
 
-### Try webhooks locally
+### Webhooks locally
 
 ```bash
 # Terminal 1: the API
@@ -226,14 +224,11 @@ src/
   app.ts, context.ts, main.ts Wiring and startup
 test/                         One file per module + chaos.test.ts
 scripts/                      db setup, load test, example webhook receiver
-docs/REPLICATE.md             Step-by-step guide to rebuild this yourself
 ```
 
 ---
 
 ## 5. Design
-
-This section is the design doc.
 
 ### 5.1 The problem
 
@@ -272,7 +267,7 @@ Every money movement is a **transaction** of two or more **entries**; each entry
 
 ### 5.4 Idempotency keys
 
-Ported from Brandur Leach's design for Stripe-style keys (see references). Every money-moving request carries an `Idempotency-Key` header; the server records it in `idempotency_keys`:
+Based on Brandur Leach's design for Stripe-style keys (see references). Every money-moving request carries an `Idempotency-Key` header; the server records it in `idempotency_keys`:
 
 | Situation | Response |
 |---|---|
@@ -388,15 +383,13 @@ A typical 500-payment run fires about 100 network errors, 120 lost responses and
 
 ### Checking the tests themselves
 
-A test that passes on broken code proves nothing. Each of these bugs was put in on purpose to confirm the suite catches it:
+A test that passes on broken code proves nothing. I injected each of these bugs on purpose to confirm the suite catches it:
 
 | Bug injected | Caught by |
 |---|---|
 | Remove `FOR UPDATE` from ledger posting | The 2,000-transfer concurrency test fails (lost updates) |
 | Ignore the idempotency key | 5 idempotency tests fail |
 | Send the processor a random key per call | Both double-charge tests and the chaos test fail |
-
-Try it yourself: make one of these changes and run `npm test`.
 
 ---
 
@@ -427,7 +420,7 @@ Other limits at larger scale: one Postgres primary for writes (shard by merchant
 
 ## 8. Limitations and what production would add
 
-This is a focused reference implementation, not a production system. Deliberately left out:
+The project focuses on getting the core money flow right. Deliberately left out of scope:
 
 - **Authentication / API keys.** Idempotency keys should be scoped per merchant account; here they are global.
 - **A recovery sweeper.** A payment whose client never retries after a crash stays `processing`. Production runs a background job that finds stale unfinished keys and completes them (Brandur calls it the "completer").
@@ -438,22 +431,21 @@ This is a focused reference implementation, not a production system. Deliberatel
 
 ---
 
-## 9. Extend it yourself
+## 9. Future work
 
-Good next steps, roughly in order of difficulty. Each is a strong interview talking point:
+Planned next steps, roughly in order of difficulty:
 
 1. **API keys + per-merchant idempotency scoping.** Add `api_keys`, authenticate requests, and make the key unique per (merchant, key).
 2. **The completer.** A job that finds unfinished idempotency keys whose lock expired and drives them to `finished`. Test: crash a confirm, never retry, run the completer, and assert the payment succeeded with one charge.
 3. **Shard the hot accounts** (§7) and re-run `npm run bench` to show the throughput change.
 4. **Payouts.** Move a merchant's balance to a `payouts_in_transit` account, then to "paid", with a state machine and failure reversal.
 5. **Rate limiting** with a token bucket in Postgres or Redis.
-6. **Rewrite it in Go or Java**, using this test suite's scenarios as your specification.
 
 ---
 
 ## 10. References
 
-The designs here follow these sources. Reading them is the best way to understand the "why":
+Sources that informed the design:
 
 - Brandur Leach, [Implementing Stripe-like Idempotency Keys in Postgres](https://brandur.org/idempotency-keys), and [rocket-rides-atomic](https://github.com/brandur/rocket-rides-atomic). This is the basis of `idempotency.ts`.
 - Stripe, [Designing robust and predictable APIs with idempotency](https://stripe.com/blog/idempotency) and the [idempotent requests docs](https://docs.stripe.com/api/idempotent_requests)
