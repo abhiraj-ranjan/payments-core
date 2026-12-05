@@ -1,0 +1,28 @@
+{
+  "name": "payments-core",
+  "version": "1.0.0",
+  "description": "Idempotent payments API on a double-entry ledger, with signed webhooks",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "test": "tsx --test --test-concurrency=4 \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "db:setup": "tsx scripts/setup-db.ts",
+    "bench": "tsx scripts/bench.ts",
+    "receiver": "tsx scripts/webhook-receiver.ts"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}
