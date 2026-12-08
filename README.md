@@ -458,3 +458,4 @@ Sources that informed the design:
 - Martin Kleppmann, *Designing Data-Intensive Applications*, chapters 7 and 8
 
 License: MIT.
+
