@@ -1,5 +1,14 @@
-node_modules/
-*.log
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 .env
 .DS_Store
-docs/
+*.egg-info/
+
+# local notes
+docs/REPLICATE.md
+.vscode/
